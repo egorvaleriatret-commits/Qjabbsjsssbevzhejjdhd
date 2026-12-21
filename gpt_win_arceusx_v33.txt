@@ -50,7 +50,7 @@ local conns, undo = {}, {}
 local peekBubble, PK, setPeek, flyBubble
 PK = { on = false, phase = "idle", side = 1, t = 0, origin = nil, tried = 0, want = nil, drive = false, cal = false, sign = 1, off = 0 }
 local ST = { bhop = "loading..." }
-local RZ = { hits = 0, miss = 0, last = "-" }
+local  = { hits = 0, miss = 0, last = "-" }
 
 local function bind(signal, fn)
     local c = signal:Connect(fn)
@@ -2382,59 +2382,14 @@ do
         end
     end)
 end
-do
-    bind(RunService.Heartbeat, function()
-        if not S.myFn then return end
-        local MFP = game:GetService("Players")
-local MFR = game:GetService("RunService")
-local MFU = game:GetService("UserInputService")
-local MFLP = MFP.LocalPlayer
-
-local MF = { f = false, cf = nil, v = nil, h = nil, b = { x = 20, y = 250, w = 140, h = 36 }, d = false }
-
-local function mfHrp()
-    local c = MFLP and MFLP.Character
-    return c and c:FindFirstChild("HumanoidRootPart")
-end
-
-local function mfFreeze()
-    local r = mfHrp()
-    if not r then return end
-    MF.cf = r.CFrame
-    MF.v = r.AssemblyLinearVelocity
-    MF.h = r
-    pcall(function()
-        r.Anchored = true
-        r.AssemblyLinearVelocity = Vector3.zero
-        r.AssemblyAngularVelocity = Vector3.zero
-    end)
-    MF.f = true
-end
-
-local function mfUnfreeze()
-    if not MF.f then return end
-    local r = mfHrp()
-    if r then
-        pcall(function()
-            r.Anchored = false
-            r.CFrame = r.CFrame
-            r.AssemblyLinearVelocity = MF.v or Vector3.zero
-        end)
-    end
-    MF.f = false
-    MF.cf = nil
-    MF.v = nil
-    MF.h = nil
-end
-
-local function mfToggle()
-    if MF.f then mfUnfreeze() else mfFreeze() end
-end
-
-local function mfHit(x, y)
-    local b = MF.b
-    return x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h
-end
+local MF = {
+    spoofed = false,
+    anchorCF = nil,
+    originalCF = nil,
+    hrp = nil,
+    d = false, drag = false, dx = 0, dy = 0,
+    b = { x = 20, y = 250, w = 140, h = 36 }
+}
 
 local mfBg = Drawing.new("Square")
 mfBg.Size = Vector2.new(MF.b.w, MF.b.h)
@@ -2445,53 +2400,102 @@ mfBg.Rounding = 8
 mfBg.Visible = true
 
 local mfTx = Drawing.new("Text")
-mfTx.Text = "FREEZE MODEL"
+mfTx.Text = "SPOOF MODEL"
 mfTx.Size = 12
 mfTx.Color = Color3.fromRGB(255, 255, 255)
 mfTx.Outline = true
 mfTx.OutlineColor = Color3.fromRGB(0, 0, 0)
 mfTx.Center = true
-mfTx.Position = Vector2.new(MF.b.x + MF.b.w / 2, MF.b.y + MF.b.h / 2 - 6)
 mfTx.Visible = true
 
-local function mfDraw()
-    mfBg.Position = Vector2.new(MF.b.x, MF.b.y)
-    mfBg.Color = MF.f and Color3.fromRGB(180, 40, 40) or Color3.fromRGB(34, 197, 94)
-    mfTx.Text = MF.f and "UNFREEZE MODEL" or "FREEZE MODEL"
-    mfTx.Position = Vector2.new(MF.b.x + MF.b.w / 2, MF.b.y + MF.b.h / 2 - 6)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LP = Players.LocalPlayer
+
+local function getHRP()
+    local c = LP and LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
 end
 
-local function mfInput()
-    local mx, my = input.get_pointer_position and input.get_pointer_position() or input.get_mouse_position and input.get_mouse_position()
-    if not mx then
-        local v = MFU:GetMouseLocation()
-        mx, my = v.X, v.Y
+local function startSpoof()
+    local hrp = getHRP()
+    if not hrp then return end
+    MF.hrp = hrp
+    MF.anchorCF = hrp.CFrame
+    MF.spoofed = true
+end
+
+local function stopSpoof()
+    if not MF.spoofed then return end
+    MF.spoofed = false
+    MF.anchorCF = nil
+    MF.hrp = nil
+end
+
+local function toggleSpoof()
+    if MF.spoofed then stopSpoof() else startSpoof() end
+    mfBg.Color = MF.spoofed and Color3.fromRGB(180, 40, 40) or Color3.fromRGB(34, 197, 94)
+    mfTx.Text = MF.spoofed and "UNSPOOF MODEL" or "SPOOF MODEL"
+end
+
+local function pointerPos()
+    if input and input.get_pointer_position then
+        return input.get_pointer_position()
     end
-    local dn = input.is_pointer_down and input.is_pointer_down(1) or input.is_mouse_down and input.is_mouse_down(1) or MFU:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or false
-    if dn and not MF.d and mfHit(mx, my) then mfToggle() end
-    MF.d = dn
+    local v = UserInputService:GetMouseLocation()
+    return v.X, v.Y
 end
 
-local function mfFrame()
-    pcall(mfInput)
-    pcall(mfDraw)
-    if MF.f and MF.h and MF.h.Parent then
-        pcall(function()
-            MF.h.Anchored = true
-            MF.h.CFrame = MF.cf
-            MF.h.AssemblyLinearVelocity = Vector3.zero
-            MF.h.AssemblyAngularVelocity = Vector3.zero
-        end)
+local function isDown()
+    if input and input.is_pointer_down then return input.is_pointer_down(1) end
+    return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+end
+
+local function hitButton(x, y)
+    local b = MF.b
+    return x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h
+end
+
+local conn = RunService.RenderStepped:Connect(function()
+    local mx, my = pointerPos()
+    if not mx then return end
+    local down = isDown()
+
+    if down and not MF.d then
+        if hitButton(mx, my) then
+            MF.drag = true
+            MF.dx = mx - MF.b.x
+            MF.dy = my - MF.b.y
+        end
+    elseif not down then
+        if MF.drag then
+            MF.drag = false
+            if hitButton(mx, my) then toggleSpoof() end
+        end
     end
-end
 
-if type(client.set_event_callback) == "function" then
-    pcall(client.set_event_callback, "paint", mfFrame)
-end
-local mfConn = MFR.RenderStepped:Connect(function()
-    pcall(mfFrame)
+    if MF.drag and down then
+        MF.b.x = mx - MF.dx
+        MF.b.y = my - MF.dy
+        mfBg.Position = Vector2.new(MF.b.x, MF.b.y)
+        mfTx.Position = Vector2.new(MF.b.x + MF.b.w / 2, MF.b.y + MF.b.h / 2 - 6)
+    end
+    MF.d = down
+
+    if MF.spoofed and MF.hrp and MF.hrp.Parent then
+        local current = MF.hrp.CFrame
+        if current ~= MF.anchorCF then
+            MF.hrp.CFrame = MF.anchorCF
+        end
+    end
 end)
-    end)
+
+_G.__MF_CLEAN = function()
+    if conn then conn:Disconnect() end
+    pcall(function() mfBg:Remove() end)
+    pcall(function() mfTx:Remove() end)
+    MF.spoofed = false
 end
 RZ.ctStatus = "clantag: loading..."
 task.spawn(function()
